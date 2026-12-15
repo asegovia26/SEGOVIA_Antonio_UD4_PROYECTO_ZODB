@@ -118,6 +118,26 @@ ipython_config.py
 .pdm-python
 .pdm-build/
 
+# Entornos virtuales
+.venv/
+venv/
+ENV/
+
+# IDEs y sistema operativo
+.idea/
+.vscode/
+.DS_Store
+
+# Archivos temporales y de almacenamiento de ZODB
+*.fs
+*.fs.index
+*.fs.lock
+*.fs.tmp
+*.fs.old
+datos/*.fs*
+!datos/.gitkeep
+
+
 # pixi
 #   Similar to Pipfile.lock, it is generally recommended to include pixi.lock in version control.
 # pixi.lock
