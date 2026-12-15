@@ -82,6 +82,7 @@ class InterfazConsola:
             print("7. Buscar libros por título")
             print("8. Buscar libros por autor")
             print("9. Modificar libro")
+            print("10. Desactivar libro")
             print("0. Volver al menú principal")
 
             try:
@@ -111,6 +112,8 @@ class InterfazConsola:
                     self._op_buscar_por_autor()
                 elif opcion == "9":
                     self._op_modificar_libro()
+                elif opcion == "10":
+                    self._op_desactivar_libro()
                 else:
                     print("Opción no válida.")
             except (
@@ -284,6 +287,11 @@ class InterfazConsola:
         print("Libro actualizado correctamente:")
         self._imprimir_libro(libro)
 
+    def _op_desactivar_libro(self) -> None:
+        isbn = input("ISBN del libro a desactivar: ").strip()
+        libro = self._catalogo.desactivar_libro(isbn)
+        print(f"Libro desactivado: {libro.isbn} | {libro.titulo} [INACTIVO]")
+
     # --- Operaciones de socios ---
 
     def _op_crear_socio(self) -> None:
@@ -383,9 +391,11 @@ class InterfazConsola:
             if libro.ejemplares
             else "Sin ejemplares"
         )
+        estado_txt = "ACTIVO" if libro.activo else "INACTIVO"
         print(
             f"- ISBN: {libro.isbn} | Título: {libro.titulo} | Precio: {libro.precio:.2f} € | "
-            f"Autor: {libro.nombre_autor} [{libro.id_autor}] | Ejemplares: {ejemplares_txt}"
+            f"Autor: {libro.nombre_autor} [{libro.id_autor}] | Estado: {estado_txt} | "
+            f"Ejemplares: {ejemplares_txt}"
         )
 
     @staticmethod

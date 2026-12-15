@@ -61,7 +61,14 @@ class Autor(Persistent):
 class Libro(Persistent):
     """Representa un libro del catálogo asociado a un autor y a sus ejemplares."""
 
-    def __init__(self, isbn: str, titulo: str, precio: float, autor: Autor) -> None:
+    def __init__(
+        self,
+        isbn: str,
+        titulo: str,
+        precio: float,
+        autor: Autor,
+        activo: bool = True,
+    ) -> None:
         if not isbn or not isbn.strip():
             raise DatosInvalidos("El ISBN del libro no puede estar vacío.")
         if not titulo or not titulo.strip():
@@ -75,6 +82,7 @@ class Libro(Persistent):
         self.precio: float = float(precio)
         self.autor: Autor = autor
         self.ejemplares: PersistentList = PersistentList()
+        self.activo: bool = bool(activo)
 
         # Mantiene la relación bidireccional Autor <-> Libro
         autor.agregar_libro(self)
@@ -116,8 +124,20 @@ class Libro(Persistent):
         if ejemplar not in self.ejemplares:
             self.ejemplares.append(ejemplar)
 
+    def desactivar(self) -> None:
+        """Marca el libro como inactivo en el catálogo."""
+        self.activo = False
+
+    def activar(self) -> None:
+        """Marca el libro como activo en el catálogo."""
+        self.activo = True
+
     def __repr__(self) -> str:
-        return f"Libro(isbn={self.isbn!r}, titulo={self.titulo!r}, precio={self.precio!r})"
+        estado = getattr(self, "activo", True)
+        return (
+            f"Libro(isbn={self.isbn!r}, titulo={self.titulo!r}, "
+            f"precio={self.precio!r}, activo={estado!r})"
+        )
 
 
 class Ejemplar(Persistent):

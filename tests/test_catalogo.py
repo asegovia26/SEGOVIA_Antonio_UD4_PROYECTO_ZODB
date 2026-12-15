@@ -58,3 +58,15 @@ def test_modificar_libro_actualiza_relacion_bidireccional_e_indices():
     assert "título renovado" in almacen.idx_titulo
     assert "autor1" not in almacen.idx_autor
     assert "ISBN-100" in almacen.idx_autor["autor2"]
+
+
+def test_desactivar_libro():
+    fabrica, _ = crear_fabrica_fake_uow()
+    catalogo = ServicioCatalogo(fabrica)
+    catalogo.crear_autor("Miguel de Cervantes", "cervantes")
+    creado = catalogo.crear_libro("ISBN-200", "La Galatea", 14.0, "cervantes")
+    assert creado.activo is True
+
+    desactivado = catalogo.desactivar_libro("ISBN-200")
+    assert desactivado.activo is False
+

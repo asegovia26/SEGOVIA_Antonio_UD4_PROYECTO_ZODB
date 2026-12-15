@@ -14,6 +14,7 @@ from app.excepciones import (
     EjemplarNoDisponible,
     EjemplarNoEncontrado,
     ISBNDuplicado,
+    LibroInactivo,
     LibroNoEncontrado,
     PrestamoNoEncontrado,
     PrestamoSinEjemplares,
@@ -56,6 +57,7 @@ class ResumenLibro:
     precio: float
     id_autor: str
     nombre_autor: str
+    activo: bool
     ejemplares: List[ResumenEjemplar]
 
 
@@ -103,6 +105,7 @@ def _a_resumen_libro(libro: Libro) -> ResumenLibro:
         precio=libro.precio,
         id_autor=libro.autor.id_autor,
         nombre_autor=libro.autor.nombre_completo,
+        activo=bool(getattr(libro, "activo", True)),
         ejemplares=[_a_resumen_ejemplar(e) for e in libro.ejemplares],
     )
 
@@ -166,6 +169,16 @@ class ServicioCatalogo:
 
             libro = Libro(isbn=isbn_limpio, titulo=titulo, precio=precio, autor=autor)
             uow.libros.guardar(libro)
+            resumen = _a_resumen_libro(libro)
+            uow.commit()
+            return resumen
+
+    def desactivar_libro(self, isbn: str) -> ResumenLibro:
+        with self._fabrica_uow() as uow:
+            libro = uow.libros.obtener(isbn)
+            if libro is None:
+                raise LibroNoEncontrado(f"No se encontró ningún libro con ISBN {isbn}.")
+            libro.desactivar()
             resumen = _a_resumen_libro(libro)
             uow.commit()
             return resumen
@@ -252,6 +265,16 @@ class ServicioCatalogo:
             uow.commit()
             return resumen
 
+    def desactivar_libro(self, isbn: str) -> ResumenLibro:
+        with self._fabrica_uow() as uow:
+            libro = uow.libros.obtener(isbn)
+            if libro is None:
+                raise LibroNoEncontrado(f"No se encontró ningún libro con ISBN {isbn}.")
+            libro.desactivar()
+            resumen = _a_resumen_libro(libro)
+            uow.commit()
+            return resumen
+
 
 class ServicioSocios:
     """Casos de uso para la gestión de socios de la biblioteca."""
@@ -328,6 +351,11 @@ class ServicioPrestamos:
                 ejemplar = uow.ejemplares.obtener(codigo)
                 if ejemplar is None:
                     raise EjemplarNoEncontrado(f"No se encontró el ejemplar {codigo}.")
+                if not getattr(ejemplar.libro, "activo", True):
+                    raise LibroInactivo(
+                        f"No se puede prestar el ejemplar {ejemplar.codigo} porque el libro "
+                        f"'{ejemplar.libro.titulo}' está desactivado."
+                    )
                 if not ejemplar.esta_disponible():
                     raise EjemplarNoDisponible(
                         f"No se puede realizar el préstamo porque el ejemplar {ejemplar.codigo} no está disponible."

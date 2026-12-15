@@ -15,6 +15,7 @@ from app.modelos import (
 )
 from app.servicios import ServicioCatalogo, ServicioPrestamos, ServicioSocios
 from app.unidad_trabajo import ZODBUoW, crear_fabrica_uow
+from migraciones.migrar_v2 import migrar_v2
 
 
 @pytest.fixture
@@ -170,3 +171,44 @@ def test_registrar_y_devolver_prestamo_en_bd_temporal(tmp_path):
         ej = uow.ejemplares.obtener("E-20")
         assert ej.estado == ESTADO_DISPONIBLE
         assert "E-20" in uow.root["idx_ejemplares_por_estado"][ESTADO_DISPONIBLE]
+
+
+def test_migracion_v2_sobre_objetos_antiguos(tmp_path):
+    ruta_v1 = tmp_path / "biblioteca_v1.fs"
+    ruta_v2 = tmp_path / "biblioteca_v2.fs"
+
+    # Crear dos libros y simular que fueron almacenados antes de existir `activo`
+    with ZODBUoW(str(ruta_v1)) as uow:
+        autor = Autor("Benito Pérez Galdós", "galdos")
+        uow.autores.guardar(autor)
+
+        libro1 = Libro("ISBN-V1-1", "Fortunata y Jacinta", 20.0, autor)
+        libro2 = Libro("ISBN-V1-2", "Misericordia", 15.0, autor)
+        del libro1.__dict__["activo"]
+        libro1._p_changed = True
+        del libro2.__dict__["activo"]
+        libro2._p_changed = True
+
+        uow.libros.guardar(libro1)
+        uow.libros.guardar(libro2)
+        uow.root["schema_version"] = 1
+        uow.commit()
+
+    # Ejecutar la migración sobre una copia
+    resultado = migrar_v2(str(ruta_v1), str(ruta_v2))
+    assert resultado["total_libros"] == 2
+    assert resultado["actualizados"] == 2
+    assert resultado["schema_version"] == 2
+
+    # Comprobar persistencia tras abrir la BD migrada
+    with ZODBUoW(str(ruta_v2)) as uow_migrada:
+        assert uow_migrada.root["schema_version"] == 2
+        l1 = uow_migrada.libros.obtener("ISBN-V1-1")
+        l2 = uow_migrada.libros.obtener("ISBN-V1-2")
+        assert hasattr(l1, "activo") and l1.activo is True
+        assert hasattr(l2, "activo") and l2.activo is True
+
+    # Verificar idempotencia: volver a ejecutar no modifica libros ya migrados
+    resultado_rep = migrar_v2(str(ruta_v2), str(ruta_v2))
+    assert resultado_rep["actualizados"] == 0
+
