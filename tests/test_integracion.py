@@ -15,6 +15,7 @@ from app.modelos import (
 )
 from app.servicios import ServicioCatalogo, ServicioPrestamos, ServicioSocios
 from app.unidad_trabajo import ZODBUoW, crear_fabrica_uow
+from migraciones.copia_restauracion import crear_copia_seguridad, restaurar_y_verificar
 from migraciones.migrar_v2 import migrar_v2
 
 
@@ -211,4 +212,35 @@ def test_migracion_v2_sobre_objetos_antiguos(tmp_path):
     # Verificar idempotencia: volver a ejecutar no modifica libros ya migrados
     resultado_rep = migrar_v2(str(ruta_v2), str(ruta_v2))
     assert resultado_rep["actualizados"] == 0
+
+
+def test_copia_seguridad_y_restauracion(tmp_path):
+    ruta_original = tmp_path / "biblioteca.fs"
+    fabrica = crear_fabrica_uow(str(ruta_original))
+    catalogo = ServicioCatalogo(fabrica)
+    socios = ServicioSocios(fabrica)
+    prestamos = ServicioPrestamos(fabrica)
+
+    catalogo.crear_autor("Miguel de Cervantes", "cervantes")
+    catalogo.crear_libro("978-84-376-0494-7", "Don Quijote", 24.90, "cervantes")
+    catalogo.anadir_ejemplar("978-84-376-0494-7", "E-01")
+    socios.crear_socio("S-01", "Antonio Segovia")
+    prestamos.registrar_prestamo("S-01", ["E-01"], fecha_prestamo=date(2026, 12, 15))
+
+    ruta_copia = crear_copia_seguridad(
+        str(ruta_original),
+        str(tmp_path / "backups"),
+        version="v2",
+        fecha=date(2026, 12, 15),
+    )
+    assert ruta_copia.name == "biblioteca_v2_2026-12-15.fs"
+
+    ruta_restaurada = tmp_path / "restaurada" / "biblioteca_restaurada.fs"
+    resumen = restaurar_y_verificar(str(ruta_copia), str(ruta_restaurada))
+    assert resumen["autores"] == 1
+    assert resumen["libros"] == 1
+    assert resumen["ejemplares"] == 1
+    assert resumen["socios"] == 1
+    assert resumen["prestamos_abiertos"] == 1
+
 
